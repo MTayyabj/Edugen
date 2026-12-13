@@ -1,0 +1,66 @@
+services:
+  lesson-llm:
+    image: ${VLLM_IMAGE:-vllm/vllm-openai:latest}
+    command:
+      - --model
+      - ${LLM_MODEL_NAME:?Set LLM_MODEL_NAME to the Qwen 2.5 variant selected for this GPU}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --api-key
+      - ${LLM_API_KEY:?Set an inference API key}
+      - --gpu-memory-utilization
+      - ${LLM_GPU_MEMORY_UTILIZATION:-0.7}
+    ports:
+      - "${INFERENCE_BIND_ADDRESS:-127.0.0.1}:${LLM_PORT:-8001}:8000"
+    shm_size: "16gb"
+    volumes:
+      - ${HF_CACHE_DIR:-./model-cache}:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+  lesson-embeddings:
+    image: ${VLLM_IMAGE:-vllm/vllm-openai:latest}
+    command:
+      - --model
+      - ${EMBEDDING_MODEL_NAME:?Set EMBEDDING_MODEL_NAME to a local embedding model}
+      - --task
+      - embed
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --api-key
+      - ${EMBEDDING_API_KEY:?Set an embedding API key}
+      - --gpu-memory-utilization
+      - ${EMBEDDING_GPU_MEMORY_UTILIZATION:-0.2}
+    ports:
+      - "${INFERENCE_BIND_ADDRESS:-127.0.0.1}:${EMBEDDING_PORT:-8002}:8000"
+    shm_size: "8gb"
+    volumes:
+      - ${HF_CACHE_DIR:-./model-cache}:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
